@@ -7,7 +7,15 @@ authors = [
     { name = "Alex Shrestha", email = "ashrest6@terpmail.umd.edu" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "gymnasium>=1.4.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "qiskit>=2.6.3",
+    "scipy>=1.18.1",
+    "stable-baselines3>=2.9.2",
+    "torch>=2.15.0",
+]
 
 [project.scripts]
 quantum = "quantum:main"
@@ -15,3 +23,11 @@ quantum = "quantum:main"
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
 build-backend = "uv_build"
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
