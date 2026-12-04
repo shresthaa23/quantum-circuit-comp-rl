@@ -21,6 +21,12 @@ How it maps to a normal Gymnasium env:
 
 See 0-breakdown.md section 4 for the design.
 """
+import os
+# tiny 64x64 matrices + tiny networks: multithreaded BLAS/torch is ~1000x SLOWER here (thread overhead),
+# so force 1 thread. Must run before numpy / torch are imported.
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+os.environ["OMP_NUM_THREADS"] = "1"
+os.environ["MKL_NUM_THREADS"] = "1"
 from pathlib import Path
 
 import gymnasium as gym
