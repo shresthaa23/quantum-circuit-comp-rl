@@ -1,8 +1,8 @@
 # quantum-circuit-comp-rl
 
-Training an artificial agent to compile a quantum simulation cheaply using PPO and A2C. The environment (`CompileEnv`, see `env.md`) simulates a 6-qubit spin chain for 100 time steps. At each step the agent chooses how to compile that step into gates: a cheap version (few T gates, more error), a precise version (many T gates, less error), or one of three normal-cost versions, plus two free tricks (flipping the sign of the error and adding an S layer that stops leakage). The goal is to keep the simulation close to the ideal one while using as few T gates as possible.
+Training an artificial agent to compile a quantum simulation cheaply with PPO and A2C. The envirnment (`CompileEnv`) simulates 6-qubit XXZ spin chain for 100 time steps. At each step, the agent chooses to compile gates: cheaply with few T more error, precisely with more T less error, or three normal cost versios, plus two more `free` tricks (Z flips flipping the error sign and S layer adding phases to stop leakage). The goal is to keep the simulation as close as physically accurate while utilizing as little T gates as possible.  
 
-The code trains PPO and A2C (Stable-Baselines3) on 3 training seeds each for 200,000 steps. Once training is completed, the frozen agents are evaluated with deterministic actions against baseline policies (random, greedy, every fixed action, twirling, and cheap/normal mixtures) on 3 evaluation seeds × 10 episodes × both Δ values. The results are printed in the `results/` folder along with a graph of the training process and evaluation returns, and a strip showing what PPO chooses each step. Each trained model is saved to `results/<alg>_seed<seed>/model.zip`.
+The code trains PPO and A2C with Stable-Baselines3 on 3 training seeds for 200,000 steps each. Once training is completed, agents are frozen and evaluated against multiple baseline policies (random, greedy, fixed actions, twirling, cheap/normal mixtures) on the same 3 evaluation seeds, 10 episodes and Δ values. The `results/` folder contains how each algorithm turned out, along with a graph of the training process and a strip showing what PPO actually chose. 
 
 ## To Run
 
@@ -51,9 +51,9 @@ Everything else uses the Stable-Baselines3 defaults for PPO and A2C.
 
 Built with Stable-Baselines3 + PyTorch, using the default `MlpPolicy` for both PPO and A2C:
 
-- **Actor** - 11 inputs → 64 tanh → 64 tanh → 20 outputs (one probability per action)
+- **Actor** - 11 inputs → 64 tanh → 64 tanh → 20 outputs
 - **Critic** - 11 inputs → 64 tanh → 64 tanh → 1 linear output (state value)
-- **No replay buffer or target networks** - both are on-policy, so each batch of 1,600 steps is learned from once (PPO over 10 epochs) and then thrown away
+- **No replay buffer or target networks** - on-policy, each batch steps is learned once and thrown away
 - **Optimizers** - Adam for PPO (learning rate 0.0003), RMSprop for A2C (learning rate 0.0007)
 
 ## Evaluation Results
@@ -74,19 +74,14 @@ Frozen RL vs baselines on same episodes:
 Better than the baselines? **PPO yes, A2C no**
 
 ## Results / Graph Explanation
-**Training (left panel):** Both algorithms start near the random policy at about -1.17. PPO climbs quickly from around 25,000 steps and passes the best fixed action by about 40,000 steps, then keeps improving slowly to about -0.98 by the end. A2C stays flat near random for the first 100,000 steps and only starts improving near the end, finishing around -1.11, still below where PPO was halfway through.
+**Training (left panel):** Both started essentially at the same level as random, around -1.17. PPO quickly rose and passses the best fixed action at around 40,000 steps, and improves steadily overtime reaching to -.98. A2C however stays about flat and only becomes better than the best fixed action 250000 steps. It improves quickly towards the end, but still only reaches about -1.11.
 
-**Evaluation (middle and right panels):** At Δ = 2, PPO is the best policy (-0.957), slightly ahead of greedy. At Δ = 1, the 25% cheap mixture is slightly better than PPO (-1.045 vs -1.061), but PPO is still well ahead of every fixed action. A2C collapsed into always choosing one fixed L1 action on every seed, so it scores the same as the normal compiler (seed 42) or L1 + S (seeds 43, 44).
-
-**What PPO learned (policy strip):** At Δ = 2, PPO uses the cheapest compiler every step and **alternates the flip on and off** each step. Since flipping changes the sign of the error, back-to-back steps mostly cancel each other's error, so it gets low T cost (210 per step) without the error building up. It does this for free, which is why it beats every fixed policy.
-
-**Why A2C did worse**
-- **Far fewer gradient steps.** Both got 125 batches of 1,600 steps. A2C takes 1 gradient step per batch (125 total), while PPO reuses each batch for 10 epochs × 25 minibatches (about 31,000 total). A2C's default rollout is only 5 steps per env, so setting n_steps = 200 cut its number of updates by about 40×.
-- **Collapsed to one action.** With so few updates, the deterministic A2C policies settled on a single L1 action and never found the flip trick that helped PPO.
-- **Still improving.** A2C's training curve was still rising at the end, so it was cut off rather than converged.
+**Evaluation (middle and right panels):** Overall, PPO does have the best reward in both Δ levels with low T values. For Δ = 1, the most comparable is `best mixture` as it's actually slightly better, but uses more T gates. For Δ = 2, PPO is the best policy with greedy being the closest. 
+ 
+**What PPO learned (policy strip):** This graph represents what PPO actually chose as the best policy for this round. It chose to use the cheapest compiler every single step and alternate the Z-flip, which flips the sign of the error and mostly cancels the overall error. This gets a low T cost without any additional error building up. It does this for free beating the fixed policy and doesn't even use the S layer. 
 
 **Ways to improve**
-- Use A2C's default n_steps (5) so it gets many more updates from the same data
-- Train both for more steps, since both curves were still rising
-- Hide `err` from the observation, since it needs the ideal simulation that a real quantum computer wouldn't have
-- Test on larger chains and other λ values to see if the flip pattern still works
+- Use more qubits, larger physics model and larger chain to verify results
+- Train with more steps, since both curves are still rising at the end
+- For A2C, can use actual default parameters to get more updates
+- Try with different λ values to see if the patterns are retained or not
