@@ -1,3 +1,6 @@
 .venv
 *pycache*
 0-*
+*mini_e/
+results/*seed*
+*output*
