@@ -9,7 +9,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import time
-from pathlib import Path
 
 import torch
 torch.set_num_threads(1)
@@ -70,10 +69,6 @@ def random_policy(env, obs):
 
 # returns action based on one-step lookahead, best immediate reward
 def greedy_policy(env, obs):
-    # save env state (psi, k, prev_action, leak, err, T_total, err_sum, err_max)
-    # for each action: step, record reward, restore state
-    # return the action with the best reward
-    # should fail from pile-up (hypothesis 1)
     best_a, best_r = 0, -np.inf
     for a in range(env.A):
         psi = env.U[env.d, a] @ env.psi
@@ -83,10 +78,8 @@ def greedy_policy(env, obs):
         if r > best_r: best_a, best_r = a, r
     return best_a
 
-# L1, random flips each step (theory answer to pile-up)
+# returns L1 synthesis and random Z flip
 def twirl_policy(s):
-    # f = random 0/1 each step, action = find_action("L1", f, s)
-    # try s = 0 and s = 1
     def policy(env, obs):
         f = int(env.np_random.integers(2))
         return env.find_action("L1", f, s)
@@ -145,6 +138,7 @@ for alg in ALGS:
         train_times[(alg, seed)] = train_time
 
         mean_return = np.mean([ep["r"] for ep in model.ep_info_buffer])
+        # printing progress for each seed and alg
         print(f"{alg} seed {seed} done in {train_times[(alg, seed)]:.1f}s | mean return (last 100 episodes): {mean_return:.3f}")
 
         model.save(f"{log_dir}/model.zip")
@@ -165,6 +159,7 @@ for name, policy in policies.items():
             for episode in range(EVAL_EPISODES_PER_SEED):
                 ret, info = run_episode(env, policy, seed + episode, delta_idx)
                 eval_results[name].append({**info, "return": ret})
+
 
 #################### RESULTS ####################
 total_time = time.time() - total_time
